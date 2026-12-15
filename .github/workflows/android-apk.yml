@@ -81,10 +81,20 @@ jobs:
         run: |
           mkdir -p build
           set +e
-          godot --headless --path . --export-debug "Android" build/NightTrainTycoon.apk > build/export.log 2>&1
+          godot --headless --verbose --path . --export-debug "Android" build/NightTrainTycoon.apk > build/out.log 2> build/err.log
           rc=$?
           if [ $rc -ne 0 ]; then
-            msg=$( { echo "== SETTINGS =="; grep -i android "$HOME/.config/godot/editor_settings-4.6.tres"; echo "== TPL =="; ls -la "$HOME/.local/share/godot/export_templates/4.6.3.stable"; echo "== LOG =="; cat build/export.log; } | tr '\n' '|' | cut -c1-7500)
+            msg=$( {
+              echo "== TOOLS ==";
+              echo "SDK=$ANDROID_SDK_ROOT JAVA=$JAVA_HOME";
+              ls "$ANDROID_SDK_ROOT/build-tools" || true;
+              ls -la "$ANDROID_SDK_ROOT/platform-tools/adb" || true;
+              ls "$ANDROID_SDK_ROOT/build-tools"/*/apksigner "$ANDROID_SDK_ROOT/build-tools"/*/zipalign 2>&1 | head -6 || true;
+              ls "$ANDROID_SDK_ROOT/platforms" || true;
+              ls -la "$JAVA_HOME/bin/java" || true;
+              echo "== ERR =="; cat build/err.log;
+              echo "== OUT (filtre) =="; grep -n -iE "error|warn|sdk|java|template|keystore|icon|invalid|missing|not found|version|fail" build/out.log | grep -v "Unrecognized output" | head -n 40 || true;
+            } | tr '\n' '|' | cut -c1-7500)
             echo "::error title=Export APK failed::${msg}"
             exit 1
           fi
