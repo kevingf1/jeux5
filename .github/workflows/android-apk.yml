@@ -1,0 +1,66 @@
+name: Android APK (cloud build)
+
+# Pousse le contenu de jeux5 à la racine d'un dépôt GitHub, puis :
+# onglet Actions > "Android APK (cloud build)" > Run workflow.
+# L'APK est téléchargeable dans la section Artifacts du run.
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Godot 4.6.3 + Android export templates
+        run: |
+          set -e
+          GODOT_VER=4.6.3
+          TPL_DIR="$HOME/.local/share/godot/export_templates/${GODOT_VER}.stable"
+          mkdir -p "$TPL_DIR"
+          wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VER}-stable/Godot_v${GODOT_VER}-stable_linux.x86_64.zip" -O godot.zip
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VER}-stable_linux.x86_64" "$HOME/godot"
+          chmod +x "$HOME/godot"
+          echo "$HOME" >> "$GITHUB_PATH"
+          wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VER}-stable/Godot_v${GODOT_VER}-stable_export_templates.tpz" -O templates.tpz
+          unzip -q templates.tpz -d tpl
+          cp tpl/templates/android_debug.apk tpl/templates/android_release.apk "$TPL_DIR/"
+          rm -rf godot.zip templates.tpz tpl
+
+      - name: Debug keystore
+        run: |
+          mkdir -p "$HOME/.android"
+          keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android \
+            -keystore "$HOME/.android/debug.keystore" -storepass android \
+            -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+
+      - name: Import project
+        run: godot --headless --path . --import
+
+      - name: Export debug APK
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/NightTrainTycoon.apk
+          ls -la build
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NightTrainTycoon-apk
+          path: build/NightTrainTycoon.apk
