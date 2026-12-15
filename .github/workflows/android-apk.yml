@@ -52,18 +52,41 @@ jobs:
             -keystore "$HOME/.android/debug.keystore" -storepass android \
             -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
 
+      - name: Godot editor settings (SDK / JDK / keystore)
+        run: |
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.6.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$HOME/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+          echo "SDK=$ANDROID_SDK_ROOT JAVA=$JAVA_HOME"
+
       - name: Import project
         run: godot --headless --path . --import
 
       - name: Export debug APK
         env:
-          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /home/runner/.android/debug.keystore
           GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           mkdir -p build
-          godot --headless --path . --export-debug "Android" build/NightTrainTycoon.apk
+          set +e
+          godot --headless --verbose --path . --export-debug "Android" build/NightTrainTycoon.apk > build/export.log 2>&1
+          rc=$?
+          grep -iE "error|fail|unable|cannot|missing|not found|no such" build/export.log | tail -n 20 || true
+          if [ $rc -ne 0 ]; then
+            msg=$(grep -iE "error|fail|unable|cannot|missing|not found" build/export.log | tail -n 12 | tr '\n' '|' | cut -c1-4000)
+            echo "::error title=Export APK failed::${msg}"
+            tail -n 30 build/export.log
+            exit 1
+          fi
           ls -la build
 
       - name: Upload APK
