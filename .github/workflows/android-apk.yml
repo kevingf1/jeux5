@@ -1,7 +1,7 @@
 name: Android APK (cloud build)
 
 # Pousse le contenu de jeux5 à la racine d'un dépôt GitHub, puis :
-# onglet Actions > "Android APK (cloud build)" > Run workflow.
+# onglet Actions > "Android APK (cloud build)" > Run workflow (ou push d'un tag v*).
 # L'APK est téléchargeable dans la section Artifacts du run.
 
 on:
@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -44,6 +44,7 @@ jobs:
           unzip -q templates.tpz -d tpl
           cp tpl/templates/android_debug.apk tpl/templates/android_release.apk "$TPL_DIR/"
           rm -rf godot.zip templates.tpz tpl
+          ls -la "$TPL_DIR"
 
       - name: Debug keystore
         run: |
@@ -51,6 +52,10 @@ jobs:
           keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android \
             -keystore "$HOME/.android/debug.keystore" -storepass android \
             -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+          ls -la "$HOME/.android"
+
+      - name: Import project
+        run: godot --headless --path . --import
 
       - name: Godot editor settings (SDK / JDK / keystore)
         run: |
@@ -65,10 +70,8 @@ jobs:
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
           EOF
+          grep -i android "$HOME/.config/godot/editor_settings-4.6.tres"
           echo "SDK=$ANDROID_SDK_ROOT JAVA=$JAVA_HOME"
-
-      - name: Import project
-        run: godot --headless --path . --import
 
       - name: Export debug APK
         env:
@@ -81,7 +84,7 @@ jobs:
           godot --headless --path . --export-debug "Android" build/NightTrainTycoon.apk > build/export.log 2>&1
           rc=$?
           if [ $rc -ne 0 ]; then
-            msg=$( { echo "== SETTINGS =="; head -n 10 "$HOME/.config/godot/editor_settings-4.6.tres"; echo "== ENV =="; echo "SDK=$ANDROID_SDK_ROOT JAVA=$JAVA_HOME"; ls "$ANDROID_SDK_ROOT"; echo "== LOG =="; cat build/export.log; } | tr '\n' '|' | cut -c1-7500)
+            msg=$( { echo "== SETTINGS =="; grep -i android "$HOME/.config/godot/editor_settings-4.6.tres"; echo "== TPL =="; ls -la "$HOME/.local/share/godot/export_templates/4.6.3.stable"; echo "== LOG =="; cat build/export.log; } | tr '\n' '|' | cut -c1-7500)
             echo "::error title=Export APK failed::${msg}"
             exit 1
           fi
