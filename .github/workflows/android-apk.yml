@@ -78,11 +78,10 @@ jobs:
         run: |
           mkdir -p build
           set +e
-          godot --headless --verbose --path . --export-debug "Android" build/NightTrainTycoon.apk > build/export.log 2>&1
+          godot --headless --path . --export-debug "Android" build/NightTrainTycoon.apk > build/export.log 2>&1
           rc=$?
-          grep -iE "error|fail|unable|cannot|missing|not found|no such" build/export.log | tail -n 20 || true
           if [ $rc -ne 0 ]; then
-            msg=$(head -n 45 build/export.log | cut -c1-260 | tr '\n' '|' | cut -c1-7500)
+            msg=$( { echo "== SETTINGS =="; head -n 10 "$HOME/.config/godot/editor_settings-4.6.tres"; echo "== ENV =="; echo "SDK=$ANDROID_SDK_ROOT JAVA=$JAVA_HOME"; ls "$ANDROID_SDK_ROOT"; echo "== LOG =="; cat build/export.log; } | tr '\n' '|' | cut -c1-7500)
             echo "::error title=Export APK failed::${msg}"
             exit 1
           fi
