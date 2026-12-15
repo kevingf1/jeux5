@@ -82,8 +82,7 @@ jobs:
           rc=$?
           grep -iE "error|fail|unable|cannot|missing|not found|no such" build/export.log | tail -n 20 || true
           if [ $rc -ne 0 ]; then
-            msg=$(grep -n -A 14 -iE "configuration errors" build/export.log | head -n 40 | tr '\n' '|' | cut -c1-7000)
-            if [ -z "$msg" ]; then msg=$(tail -n 25 build/export.log | tr '\n' '|' | cut -c1-7000); fi
+            msg=$(head -n 45 build/export.log | cut -c1-260 | tr '\n' '|' | cut -c1-7500)
             echo "::error title=Export APK failed::${msg}"
             exit 1
           fi
